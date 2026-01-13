@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Workflow {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+
+  definition  String
+  executionPlan String?
+  creditsCost Int @default(0)
+
+  cron String?
+
+  status      String // draft || published
+
+  lastRunAt   DateTime?
+  lastRunId   String?
+  lastRunStatus String?
+  nextRunAt   DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  executions  WorkflowExecution[]
+
+  // user cannot have two workflows with the same name
+  @@unique([userId, name])
+}
+
+model WorkflowExecution {
+  id          String   @id @default(cuid())
+  workflowId  String
+  userId      String
+  trigger     String
+  status      String
+
+  phases      ExecutionPhase[]
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  creditsConsumed Int @default(0)
+  definition  String @default("{}")
+
+  createdAt   DateTime @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+}
+
+model ExecutionPhase {
+  id          String   @id @default(cuid())
+  userId      String
+  status      String
+  number      Int
+  node        String
+  name        String
+  startedAt   DateTime?
+  completedAt DateTime?
+  inputs      String?
+  outputs     String?
+
+  creditsConsumed Int?
+
+  workflowExecutionId String
+  execution WorkflowExecution @relation(fields: [workflowExecutionId], references: [id], onDelete: Cascade)
+
+  logs ExecutionLog[]
+}
+
+model ExecutionLog {
+  id          String   @id @default(cuid())
+  logLevel String
+  message String
+  timestamp DateTime @default(now())
+
+  executionPhaseId String
+  executionPhase ExecutionPhase @relation(fields: [executionPhaseId], references: [id], onDelete: Cascade)
+}
+
+model userBalance {
+  userId String @id
+  credits Int @default(0)
+}
+
+model Credentials {
+  id String @id @default(cuid())
+  userId String
+  name String
+  value String
+
+  createdAt DateTime @default(now())
+  @@unique([userId,name]) // prevent the same user from having two credentials with the same name
+}
